@@ -1,7 +1,7 @@
 import { _electron as electron, expect, test } from '@playwright/test'
 import { join } from 'node:path'
 
-test('450×410/444 自适应面板和潮汐球在真实 Electron 中可见且不重叠', async () => {
+test('450×450/484 自适应面板和潮汐球在真实 Electron 中可见且不重叠', async () => {
   const inheritedEnvironment = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
@@ -33,7 +33,7 @@ test('450×410/444 自适应面板和潮汐球在真实 Electron 中可见且不
           })),
         { timeout: 5_000 }
       )
-      .toEqual({ width: 450, height: 410 })
+      .toEqual({ width: 450, height: 450 })
 
     if (process.env.CODEX_MONITOR_REAL_E2E === '1') {
       await expect
@@ -81,9 +81,10 @@ test('450×410/444 自适应面板和潮汐球在真实 Electron 中可见且不
     await expect(page.locator('.micro-orbit')).toHaveCount(3)
     await expect(page.getByRole('button', { name: /仅测速排名/u })).toBeVisible()
     await expect(page.getByRole('button', { name: /测速并切换/u })).toBeVisible()
+    await expect(page.locator('.panel__bottom-bar')).toBeInViewport()
 
     await page.screenshot({
-      path: join(process.cwd(), 'test-results', 'visual', 'panel-450x410.png')
+      path: join(process.cwd(), 'test-results', 'visual', 'panel-450x450.png')
     })
 
     await page.evaluate(() => window.codexMonitor.updateSettings({ tiboFeedEnabled: true }))
@@ -96,8 +97,10 @@ test('450×410/444 自适应面板和潮汐球在真实 Electron 中可见且不
           })),
         { timeout: 5_000 }
       )
-      .toEqual({ width: 450, height: 444 })
+      .toEqual({ width: 450, height: 484 })
     await expect(page.locator('.briefing-ticker')).toBeVisible()
+    await expect(page.locator('.briefing-ticker')).toBeInViewport()
+    await expect(page.locator('.panel__bottom-bar')).toBeInViewport()
     if (process.env.CODEX_MONITOR_REAL_FEED_E2E === '1') {
       await expect
         .poll(
@@ -124,7 +127,7 @@ test('450×410/444 自适应面板和潮汐球在真实 Electron 中可见且不
     await page.evaluate(() => window.codexMonitor.updateSettings({ tiboFeedEnabled: false }))
     await expect
       .poll(() => page.evaluate(() => window.innerHeight), { timeout: 5_000 })
-      .toBe(410)
+      .toBe(450)
 
     await page.getByRole('button', { name: '诊断' }).click()
     await expect(page.getByRole('dialog', { name: '状态诊断中心' })).toBeVisible()

@@ -19,10 +19,10 @@ const currentDirectory = dirname(fileURLToPath(import.meta.url))
 
 const MODE_SIZES: Record<WindowMode, { width: number; height: number }> = {
   orb: { width: 112, height: 112 },
-  panel: { width: 450, height: 410 },
+  panel: { width: 450, height: 450 },
   edge: { width: 16, height: 84 }
 }
-const PANEL_WITH_BRIEFING_HEIGHT = 444
+const PANEL_WITH_BRIEFING_HEIGHT = 484
 
 export interface WindowManagerActions {
   onModeChanged: (mode: WindowMode, persist: boolean) => void
