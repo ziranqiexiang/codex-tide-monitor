@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "composite": false,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "electron", "@playwright/test"]
+  },
+  "include": [
+    "tests/e2e/**/*.ts",
+    "src/preload/index.d.ts",
+    "src/shared/**/*.ts"
+  ],
+  "exclude": []
+}

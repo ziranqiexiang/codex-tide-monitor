@@ -1,0 +1,88 @@
+{
+  "name": "codex-tide-monitor",
+  "version": "0.4.2",
+  "description": "Unofficial Windows floating monitor for Codex usage limits and Clash Verge Rev node health.",
+  "main": "./out/main/index.js",
+  "author": "Codex Tide Monitor contributors",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "build:helper": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-window-probe.ps1",
+    "build": "npm run typecheck && npm test && npm run build:helper && electron-vite build",
+    "package:win": "npm run build && electron-builder --win nsis portable",
+    "preview": "electron-vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "1.27.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "undici": "8.9.0",
+    "yaml": "2.9.0",
+    "zod": "4.4.3",
+    "zustand": "5.0.14"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0",
+    "@testing-library/jest-dom": "7.0.0",
+    "@testing-library/react": "16.3.2",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.8",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.2.0",
+    "@vitest/coverage-v8": "4.1.10",
+    "electron": "43.2.0",
+    "electron-builder": "26.15.3",
+    "electron-vite": "5.0.0",
+    "jsdom": "27.0.0",
+    "typescript": "7.0.2",
+    "vite": "7.3.6",
+    "vitest": "4.1.10"
+  },
+  "build": {
+    "appId": "dev.codextide.monitor",
+    "productName": "Codex 余量监控",
+    "asar": true,
+    "files": [
+      "out/**/*",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "native/ForegroundWindowProbe.exe",
+        "to": "native/ForegroundWindowProbe.exe"
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "${productName}-安装版-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-便携版-${version}-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.tsbuildinfo
+
+# 本地配置和凭据
+.env
+.env.*
+!.env.example
+
+# 编辑器与系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 构建与临时内容
+node_modules/
+out/
+coverage/
+test-results/
+playwright-report/
+build/*
+!build/icon.png
+!build/icon.ico
+dist/
+*.log
+tmp/
+temp/
+# 桌面应用发布产物
+*.exe
+*.msi
+*.dmg
+*.app/
+
+# 本机 Codex 工作区续接文件（不属于公开源码）
+AGENTS.md
+项目配置.json
