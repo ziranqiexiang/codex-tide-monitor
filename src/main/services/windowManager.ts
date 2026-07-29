@@ -22,7 +22,7 @@ const MODE_SIZES: Record<WindowMode, { width: number; height: number }> = {
   panel: { width: 450, height: 450 },
   edge: { width: 16, height: 84 }
 }
-const PANEL_WITH_BRIEFING_HEIGHT = 484
+const PANEL_WITH_BRIEFING_HEIGHT = 512
 
 export interface WindowManagerActions {
   onModeChanged: (mode: WindowMode, persist: boolean) => void

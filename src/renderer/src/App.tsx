@@ -752,34 +752,97 @@ function weatherIcon(kind: WeatherVisualKind): typeof CloudSun {
 }
 
 function TiboTicker({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Element {
-  const recentReset = snapshot.tiboBriefing.posts.find(
-    (post) => post.priority === 'reset' && Date.now() - post.createdAt < 24 * 60 * 60 * 1_000
-  )
-  const post = recentReset ?? snapshot.tiboBriefing.posts[0]
+  const posts = snapshot.tiboBriefing.posts.slice(0, 4)
+  const postIds = posts.map((post) => post.id).join('|')
+  const [activeIndex, setActiveIndex] = useState(0)
+
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [postIds])
+
+  useEffect(() => {
+    if (snapshot.settings.reduceMotion || posts.length < 2) return
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % posts.length)
+    }, 6_500)
+    return () => window.clearInterval(timer)
+  }, [posts.length, snapshot.settings.reduceMotion])
+
+  const post = posts[activeIndex % Math.max(1, posts.length)]
   if (!post) {
     return (
-      <div className="briefing-ticker briefing-ticker--empty" role="status">
-        <Radio size={12} />
-        <span>
-          {snapshot.tiboBriefing.status === 'connecting'
-            ? '正在更新 Tibo 简报…'
-            : snapshot.tiboBriefing.error ?? '等待 @thsottiaux 的新动态'}
+      <section className="briefing-ticker briefing-ticker--empty" role="status">
+        <span className="briefing-ticker__avatar">
+          <Radio size={16} />
         </span>
-      </div>
+        <span className="briefing-ticker__copy">
+          <strong>Tibo 动态</strong>
+          <span>
+            {snapshot.tiboBriefing.status === 'connecting'
+              ? '正在检查公开订阅源…'
+              : snapshot.tiboBriefing.error ?? '等待 @thsottiaux 的新动态'}
+          </span>
+        </span>
+        <button
+          className="briefing-ticker__refresh"
+          type="button"
+          aria-label="刷新 Tibo 动态"
+          onClick={() => void window.codexMonitor.refreshTiboBriefing()}
+        >
+          <RefreshCw
+            className={snapshot.tiboBriefing.status === 'connecting' ? 'spin' : undefined}
+            size={15}
+          />
+        </button>
+      </section>
     )
   }
   return (
-    <button
+    <section
       className={`briefing-ticker briefing-ticker--${post.priority}`}
-      type="button"
-      title={`${post.summary}\n${post.excerpt}`}
-      onClick={() => void window.codexMonitor.openExternal(post.url)}
+      aria-label="Tibo 动态简报"
     >
-      <Radio size={12} />
-      <strong>{post.priority === 'reset' ? 'RESET' : 'Tibo'}</strong>
-      <span>{post.summary}</span>
-      <small>{formatRelativeTime(post.createdAt)}</small>
-    </button>
+      <button
+        className="briefing-ticker__content"
+        type="button"
+        title={`${post.summary}\n${post.excerpt}`}
+        onClick={() => void window.codexMonitor.openExternal(post.url)}
+      >
+        <span className="briefing-ticker__avatar">
+          <Radio size={16} />
+        </span>
+        <span className="briefing-ticker__copy">
+          <span className="briefing-ticker__meta">
+            <strong>{post.priority === 'reset' ? 'RESET 中文重点' : 'Tibo 中文简报'}</strong>
+            <small>@thsottiaux · {formatRelativeTime(post.createdAt)}</small>
+          </span>
+          <span className="briefing-ticker__summary">{post.summary}</span>
+        </span>
+      </button>
+      <span className="briefing-ticker__side">
+        <button
+          className="briefing-ticker__refresh"
+          type="button"
+          aria-label="刷新 Tibo 动态"
+          onClick={() => void window.codexMonitor.refreshTiboBriefing()}
+        >
+          <RefreshCw
+            className={snapshot.tiboBriefing.status === 'connecting' ? 'spin' : undefined}
+            size={15}
+          />
+        </button>
+        {posts.length > 1 && (
+          <span className="briefing-ticker__pager" aria-label={`第 ${activeIndex + 1} 条，共 ${posts.length} 条`}>
+            {posts.map((item, index) => (
+              <i
+                key={item.id}
+                className={`${index === activeIndex ? 'is-active' : ''}${item.priority === 'reset' ? ' is-reset' : ''}`}
+              />
+            ))}
+          </span>
+        )}
+      </span>
+    </section>
   )
 }
 
@@ -952,8 +1015,13 @@ function AdvancedDetails({
         <section className="briefing-list" aria-label="Tibo 动态简报">
           <header>
             <span>
-              <Radio size={14} />
-              <strong>@thsottiaux 简报</strong>
+              <i className="briefing-list__avatar" aria-hidden="true">
+                <Radio size={15} />
+              </i>
+              <span>
+                <strong>Tibo 动态</strong>
+                <small>@thsottiaux · 每 3 分钟自动更新</small>
+              </span>
             </span>
             <button
               type="button"
@@ -965,17 +1033,24 @@ function AdvancedDetails({
           </header>
           {snapshot.tiboBriefing.posts.length > 0 ? (
             <ol>
-              {snapshot.tiboBriefing.posts.slice(0, 4).map((post) => (
-                <li key={post.id} className={post.priority === 'reset' ? 'is-reset' : ''}>
+              {snapshot.tiboBriefing.posts.slice(0, 4).map((post, index) => (
+                <li
+                  key={post.id}
+                  className={`${index === 0 ? 'is-latest' : ''}${post.priority === 'reset' ? ' is-reset' : ''}`}
+                >
                   <button
                     type="button"
                     onClick={() => void window.codexMonitor.openExternal(post.url)}
                   >
-                    <span>
-                      {post.priority === 'reset' && <b>RESET</b>}
+                    <i aria-hidden="true">{index + 1}</i>
+                    <span className="briefing-list__copy">
+                      <span>
+                        {post.priority === 'reset' ? <b>RESET 重点</b> : index === 0 ? <b>最新</b> : null}
+                        <small>{formatRelativeTime(post.createdAt)}</small>
+                      </span>
                       <strong>{post.summary}</strong>
+                      <em>原文：{post.excerpt}</em>
                     </span>
-                    <small>{formatRelativeTime(post.createdAt)}</small>
                   </button>
                 </li>
               ))}
