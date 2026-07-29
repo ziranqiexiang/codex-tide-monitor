@@ -9,7 +9,10 @@ import type { AppLogger } from '../src/main/services/logger'
 import { DEFAULT_SETTINGS } from '../src/main/services/settingsStore'
 import {
   isResetMessage,
+  localizeBriefingPosts,
+  mergeBriefingPosts,
   parsePublicFeed,
+  parseTranslationResponse,
   summarizePost
 } from '../src/main/services/tiboBriefingService'
 import { WeatherService } from '../src/main/services/weatherService'
@@ -187,6 +190,66 @@ describe('Tibo 重置简报', () => {
     expect(() =>
       parsePublicFeed('<?xml version="1.0"?><rss><channel></channel></rss>')
     ).toThrow('没有有效帖子')
+  })
+
+  it('合并多个公开源并始终按真实发布时间展示最新动态', () => {
+    const olderReset = summarizePost(
+      '2081940052154933696',
+      'Codex usage limits have now been reset across all paid plans.',
+      '2026-07-28T03:09:23Z'
+    )
+    const latestGeneral = summarizePost(
+      '2082241164850364555',
+      'More opensource goodness. We have released a new security CLI.',
+      '2026-07-28T23:05:54Z'
+    )
+
+    expect(mergeBriefingPosts([olderReset, latestGeneral, olderReset])).toEqual([
+      latestGeneral,
+      olderReset
+    ])
+  })
+
+  it('普通动态首句过短时会连带后文生成完整摘要', () => {
+    const post = summarizePost(
+      '2081979033261412537',
+      'Update. I have decided to take a break from x to recharge a bit. See you tomorrow.',
+      'Tue, 28 Jul 2026 23:04:17 GMT'
+    )
+
+    expect(post.summary).toBe(
+      'Update. I have decided to take a break from x to recharge a bit.'
+    )
+    expect(post.summary).not.toContain('Tibo 更新：')
+    expect(post.excerpt).toContain('See you tomorrow.')
+  })
+
+  it('把普通动态翻译成中文并替换旧的占位摘要', async () => {
+    const post = summarizePost(
+      '2081979033261412537',
+      'Update. I have decided to take a break from x to recharge a bit.',
+      'Tue, 28 Jul 2026 23:04:17 GMT'
+    )
+    const translate = vi.fn().mockResolvedValue(
+      '更多开源的优点。我们会修复您的安全漏洞……'
+    )
+    const localized = await localizeBriefingPosts(
+      [post],
+      [{ ...post, summary: 'Tibo 更新：Update.' }],
+      translate
+    )
+
+    expect(translate).toHaveBeenCalledOnce()
+    expect(localized[0]?.summary).toBe('更多开源成果。我们会修复代码中的安全漏洞…')
+    expect(localized[0]?.excerpt).toBe(post.excerpt)
+  })
+
+  it('合并免费翻译响应中的多段中文', () => {
+    expect(
+      parseTranslationResponse(
+        '[[["更多开源成果。","More opensource goodness."],["我们刚发布了新的工具。","We just released a new tool."]],null,"en"]'
+      )
+    ).toBe('更多开源成果。我们刚发布了新的工具。')
   })
 })
 

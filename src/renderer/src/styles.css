@@ -1638,54 +1638,214 @@ input:focus-visible {
 }
 
 .briefing-ticker {
+  position: relative;
   display: grid;
   width: 100%;
-  min-height: 29px;
-  grid-template-columns: 13px auto minmax(0, 1fr) auto;
+  min-height: 66px;
+  grid-template-columns: minmax(0, 1fr) 31px;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   margin-top: 5px;
-  padding: 5px 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 15px;
+  background:
+    radial-gradient(circle at 7% 50%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 23%),
+    linear-gradient(105deg, color-mix(in srgb, var(--surface-solid) 88%, transparent), color-mix(in srgb, var(--accent-soft) 52%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 62%, transparent),
+    0 7px 18px color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--muted);
+  text-align: left;
+}
+
+.briefing-ticker::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  content: '';
+  opacity: 0.5;
+  transform: translateX(-70%);
+  animation: briefing-scan 6.5s ease-in-out infinite;
+}
+
+.briefing-ticker__content {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
   text-align: left;
   cursor: pointer;
 }
 
-.briefing-ticker strong {
-  color: var(--accent-strong);
-  font-size: 8px;
-  letter-spacing: 0.08em;
+.briefing-ticker__avatar,
+.briefing-list__avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 11px;
+  background:
+    radial-gradient(circle at 35% 28%, color-mix(in srgb, white 76%, transparent), transparent 28%),
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 75%, white), var(--accent-strong));
+  box-shadow:
+    inset 0 1px 1px color-mix(in srgb, white 60%, transparent),
+    0 4px 11px color-mix(in srgb, var(--accent) 18%, transparent);
+  color: white;
 }
 
-.briefing-ticker span {
-  overflow: hidden;
-  color: var(--text);
+.briefing-ticker__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.briefing-ticker__meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.briefing-ticker__meta strong {
+  color: var(--accent-strong);
   font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+.briefing-ticker__meta small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 7.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.briefing-ticker small {
-  font-size: 7px;
-  white-space: nowrap;
+.briefing-ticker__summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.briefing-ticker__side {
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1px 0 2px;
+}
+
+.briefing-ticker__refresh {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-solid) 64%, transparent);
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.briefing-ticker__refresh:hover {
+  background: var(--accent-soft);
+}
+
+.briefing-ticker__pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.briefing-ticker__pager i {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 36%, transparent);
+  transition: width 180ms ease, background 180ms ease;
+}
+
+.briefing-ticker__pager i.is-active {
+  width: 8px;
+  background: var(--accent);
+}
+
+.briefing-ticker__pager i.is-reset {
+  background: color-mix(in srgb, var(--critical) 54%, transparent);
+}
+
+.briefing-ticker__pager i.is-active.is-reset {
+  background: var(--critical);
 }
 
 .briefing-ticker--reset {
-  border-color: color-mix(in srgb, var(--critical) 32%, transparent);
-  background: color-mix(in srgb, var(--critical) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--critical) 38%, transparent);
+  background:
+    radial-gradient(circle at 7% 50%, color-mix(in srgb, var(--critical) 15%, transparent), transparent 24%),
+    linear-gradient(105deg, color-mix(in srgb, var(--surface-solid) 90%, transparent), color-mix(in srgb, var(--critical) 8%, var(--surface)));
 }
 
-.briefing-ticker--reset strong,
-.briefing-ticker--reset > svg {
+.briefing-ticker--reset .briefing-ticker__meta strong {
   color: var(--critical);
 }
 
+.briefing-ticker--reset .briefing-ticker__avatar {
+  border-color: color-mix(in srgb, var(--critical) 38%, transparent);
+  background:
+    radial-gradient(circle at 35% 28%, color-mix(in srgb, white 78%, transparent), transparent 28%),
+    linear-gradient(145deg, color-mix(in srgb, var(--critical) 70%, #ffb381), var(--critical));
+}
+
+.briefing-ticker--reset::after {
+  background: linear-gradient(90deg, transparent, var(--critical), transparent);
+}
+
 .briefing-ticker--empty {
-  grid-template-columns: 13px 1fr;
-  cursor: default;
+  grid-template-columns: 34px minmax(0, 1fr) 31px;
+  gap: 8px;
+  padding: 7px;
+}
+
+.briefing-ticker--empty .briefing-ticker__copy strong {
+  color: var(--accent-strong);
+  font-size: 9px;
+}
+
+.briefing-ticker--empty .briefing-ticker__copy > span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes briefing-scan {
+  0%,
+  18% {
+    transform: translateX(-70%);
+  }
+
+  82%,
+  100% {
+    transform: translateX(70%);
+  }
 }
 
 .panel__bottom-bar {
@@ -2033,8 +2193,12 @@ input:focus-visible {
 
 .briefing-list {
   margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid var(--hairline);
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--accent) 11%, transparent), transparent 28%),
+    color-mix(in srgb, var(--surface) 80%, transparent);
 }
 
 .briefing-list > header {
@@ -2048,24 +2212,47 @@ input:focus-visible {
 .briefing-list > header button {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
+}
+
+.briefing-list > header span > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .briefing-list > header strong {
-  font-size: 10px;
+  font-size: 10.5px;
+}
+
+.briefing-list > header small {
+  color: var(--muted);
+  font-size: 7px;
+}
+
+.briefing-list__avatar {
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  border-radius: 10px;
 }
 
 .briefing-list > header button {
-  padding: 4px;
-  border: 1px solid var(--hairline);
-  border-radius: 7px;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 9px;
   background: var(--surface);
+  color: var(--accent-strong);
   cursor: pointer;
 }
 
 .briefing-list ol {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2074,50 +2261,98 @@ input:focus-visible {
 .briefing-list li button {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
   gap: 8px;
-  padding: 7px 8px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface-solid) 56%, transparent);
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--hairline) 78%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface-solid) 69%, transparent);
   text-align: left;
   cursor: pointer;
 }
 
+.briefing-list li.is-latest button {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-solid));
+}
+
 .briefing-list li.is-reset button {
-  border-color: color-mix(in srgb, var(--critical) 24%, transparent);
+  border-color: color-mix(in srgb, var(--critical) 30%, transparent);
   background: color-mix(in srgb, var(--critical) 8%, var(--surface));
 }
 
-.briefing-list li button > span {
+.briefing-list li button > i {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 750;
+}
+
+.briefing-list li.is-reset button > i {
+  background: color-mix(in srgb, var(--critical) 14%, transparent);
+  color: var(--critical);
+}
+
+.briefing-list__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.briefing-list__copy > span {
   display: flex;
   min-width: 0;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
 }
 
 .briefing-list li b {
-  padding: 2px 4px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--critical) 14%, transparent);
-  color: var(--critical);
-  font-size: 6.5px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-strong);
+  font-size: 7px;
   letter-spacing: 0.06em;
 }
 
+.briefing-list li.is-reset b {
+  background: color-mix(in srgb, var(--critical) 14%, transparent);
+  color: var(--critical);
+}
+
 .briefing-list li strong {
+  display: -webkit-box;
   overflow: hidden;
-  font-size: 8px;
-  font-weight: 620;
+  font-size: 9px;
+  font-weight: 680;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.briefing-list li em {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 7.5px;
+  font-style: normal;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.briefing-list li small,
+.briefing-list__copy small,
 .briefing-list > p {
   color: var(--muted);
-  font-size: 7px;
+  font-size: 7.5px;
 }
 
 .history-drawer > header > span {

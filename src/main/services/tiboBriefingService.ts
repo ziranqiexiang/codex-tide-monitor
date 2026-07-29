@@ -12,8 +12,10 @@ const FEED_URLS = [
   `https://nitter.net/${HANDLE}/rss`,
   `https://nt.vern.cc/${HANDLE}/rss`
 ] as const
-const POLL_INTERVAL_MS = 5 * 60_000
+const POLL_INTERVAL_MS = 3 * 60_000
 const REQUEST_TIMEOUT_MS = 15_000
+const TRANSLATION_TIMEOUT_MS = 10_000
+const TRANSLATION_CONCURRENCY = 3
 
 export class TiboBriefingService {
   private readonly cachePath: string
@@ -57,12 +59,10 @@ export class TiboBriefingService {
     this.running = true
     this.emit({ status: 'connecting', error: null })
     try {
-      const incoming = await readPublicFeed()
+      const incoming = await localizeBriefingPosts(await readPublicFeed(), this.posts)
       const knownIds = new Set(this.posts.map((post) => post.id))
       const newPosts = incoming.filter((post) => !knownIds.has(post.id))
-      this.posts = [...newPosts, ...this.posts]
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .slice(0, 12)
+      this.posts = mergeBriefingPosts([...incoming, ...this.posts])
       await this.persist()
       this.emit({
         status: 'ready',
@@ -187,8 +187,15 @@ function summarizeResetMessage(text: string): string {
 
 function summarizeGeneralMessage(text: string): string {
   const cleaned = stripLinks(text)
-  const firstSentence = cleaned.split(/(?<=[.!?。！？])\s+/u)[0] ?? cleaned
-  return `Tibo 更新：${firstSentence.slice(0, 120)}${firstSentence.length > 120 ? '…' : ''}`
+  const sentences = cleaned.match(/[^.!?。！？]+[.!?。！？]?/gu) ?? [cleaned]
+  let summary = sentences[0]?.trim() ?? cleaned
+
+  for (const sentence of sentences.slice(1)) {
+    if (summary.length >= 56) break
+    summary = `${summary} ${sentence.trim()}`.trim()
+  }
+
+  return `${summary.slice(0, 140)}${summary.length > 140 ? '…' : ''}`
 }
 
 function stripLinks(text: string): string {
@@ -196,15 +203,128 @@ function stripLinks(text: string): string {
 }
 
 async function readPublicFeed(): Promise<BriefingPost[]> {
-  const failures: unknown[] = []
-  for (const url of FEED_URLS) {
-    try {
-      return await readFeedUrl(url)
-    } catch (error) {
-      failures.push(error)
-    }
+  const results = await Promise.allSettled(FEED_URLS.map((url) => readFeedUrl(url)))
+  const posts = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+  if (posts.length === 0) {
+    throw new AggregateError(
+      results
+        .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+        .map((result) => result.reason),
+      '所有公开订阅源均不可用'
+    )
   }
-  throw new AggregateError(failures, '所有公开订阅源均不可用')
+  return mergeBriefingPosts(posts)
+}
+
+export async function localizeBriefingPosts(
+  posts: BriefingPost[],
+  cachedPosts: BriefingPost[],
+  translate: (text: string) => Promise<string> = translateToChinese
+): Promise<BriefingPost[]> {
+  const cachedById = new Map(cachedPosts.map((post) => [post.id, post]))
+  const localized = [...posts]
+  let nextIndex = 0
+
+  const workers = Array.from(
+    { length: Math.min(TRANSLATION_CONCURRENCY, localized.length) },
+    async () => {
+      while (nextIndex < localized.length) {
+        const index = nextIndex
+        nextIndex += 1
+        const post = localized[index]
+        if (!post || post.priority === 'reset') continue
+
+        const cached = cachedById.get(post.id)
+        if (
+          cached?.excerpt === post.excerpt &&
+          hasChineseContent(cached.summary)
+        ) {
+          localized[index] = { ...post, summary: polishChineseTranslation(cached.summary) }
+          continue
+        }
+
+        try {
+          const translated = polishChineseTranslation(await translate(post.summary))
+          localized[index] = {
+            ...post,
+            summary: hasChineseContent(translated)
+              ? translated
+              : `中文翻译暂不可用：${post.summary}`
+          }
+        } catch {
+          localized[index] = {
+            ...post,
+            summary: cached && hasChineseContent(cached.summary)
+              ? polishChineseTranslation(cached.summary)
+              : `中文翻译暂不可用：${post.summary}`
+          }
+        }
+      }
+    }
+  )
+
+  await Promise.all(workers)
+  return localized
+}
+
+async function translateToChinese(text: string): Promise<string> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), TRANSLATION_TIMEOUT_MS)
+  try {
+    const { net } = await import('electron')
+    const params = new URLSearchParams({
+      client: 'gtx',
+      sl: 'en',
+      tl: 'zh-CN',
+      dt: 't',
+      q: text
+    })
+    const response = await net.fetch(
+      `https://translate.googleapis.com/translate_a/single?${params.toString()}`,
+      {
+        signal: controller.signal,
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          'Cache-Control': 'no-cache',
+          'User-Agent': 'Codex-Tide-Monitor/0.4.4'
+        }
+      }
+    )
+    if (!response.ok) throw new Error(`免费翻译服务 HTTP ${response.status}`)
+    return parseTranslationResponse(await response.text())
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+export function parseTranslationResponse(payload: string): string {
+  const parsed = JSON.parse(payload) as unknown
+  if (!Array.isArray(parsed) || !Array.isArray(parsed[0])) {
+    throw new Error('免费翻译服务返回格式无效')
+  }
+  const translated = parsed[0]
+    .map((segment) => (Array.isArray(segment) && typeof segment[0] === 'string' ? segment[0] : ''))
+    .join('')
+    .trim()
+  if (!translated) throw new Error('免费翻译服务没有返回内容')
+  return translated
+}
+
+function hasChineseContent(text: string): boolean {
+  const withoutLabel = text.replace(/^Tibo 更新[:：]\s*/iu, '')
+  return /[\u3400-\u9fff]/u.test(withoutLabel)
+}
+
+function polishChineseTranslation(text: string): string {
+  return text
+    .replace(/\s+/gu, ' ')
+    .replace(/更多开源的优点/gu, '更多开源成果')
+    .replace(/您的安全漏洞/gu, '代码中的安全漏洞')
+    .replace(/离开x/giu, '离开 X')
+    .replace(/休息一下，充电一下/gu, '休息充电')
+    .replace(/…{2,}/gu, '…')
+    .trim()
 }
 
 async function readFeedUrl(url: string): Promise<BriefingPost[]> {
@@ -212,13 +332,16 @@ async function readFeedUrl(url: string): Promise<BriefingPost[]> {
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     const { net } = await import('electron')
-    const response = await net.fetch(url, {
+    const requestUrl = `${url}?refresh=${Date.now()}`
+    const response = await net.fetch(requestUrl, {
       signal: controller.signal,
       redirect: 'follow',
+      cache: 'no-store',
       headers: {
         Accept: 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8',
-        'Cache-Control': 'no-cache',
-        'User-Agent': 'Codex-Tide-Monitor/0.2.2'
+        'Cache-Control': 'no-cache, no-store',
+        Pragma: 'no-cache',
+        'User-Agent': 'Codex-Tide-Monitor/0.4.4'
       }
     })
     if (!response.ok) {
@@ -228,6 +351,17 @@ async function readFeedUrl(url: string): Promise<BriefingPost[]> {
   } finally {
     clearTimeout(timeout)
   }
+}
+
+export function mergeBriefingPosts(posts: BriefingPost[]): BriefingPost[] {
+  const unique = new Map<string, BriefingPost>()
+  for (const post of posts) {
+    const existing = unique.get(post.id)
+    if (!existing || post.createdAt > existing.createdAt) unique.set(post.id, post)
+  }
+  return [...unique.values()]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 12)
 }
 
 function readXmlTag(source: string, tag: string): string {

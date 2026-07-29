@@ -1,7 +1,7 @@
 import { _electron as electron, expect, test } from '@playwright/test'
 import { join } from 'node:path'
 
-test('450×450/484 自适应面板和潮汐球在真实 Electron 中可见且不重叠', async () => {
+test('450×450/512 自适应面板和潮汐球在真实 Electron 中可见且不重叠', async () => {
   const inheritedEnvironment = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
@@ -97,7 +97,7 @@ test('450×450/484 自适应面板和潮汐球在真实 Electron 中可见且不
           })),
         { timeout: 5_000 }
       )
-      .toEqual({ width: 450, height: 484 })
+      .toEqual({ width: 450, height: 512 })
     await expect(page.locator('.briefing-ticker')).toBeVisible()
     await expect(page.locator('.briefing-ticker')).toBeInViewport()
     await expect(page.locator('.panel__bottom-bar')).toBeInViewport()
@@ -124,6 +124,17 @@ test('450×450/484 自适应面板和潮汐球在真实 Electron 中可见且不
     await page.screenshot({
       path: join(process.cwd(), 'test-results', 'visual', 'panel-tibo-free.png')
     })
+    await page.getByRole('button', { name: '高级详情' }).click()
+    await expect(page.locator('.advanced-details')).toBeVisible()
+    await expect(page.locator('.briefing-list')).toBeVisible()
+    if (process.env.CODEX_MONITOR_REAL_FEED_E2E === '1') {
+      expect(await page.locator('.briefing-list li').count()).toBeGreaterThan(0)
+    }
+    await page.waitForTimeout(250)
+    await page.screenshot({
+      path: join(process.cwd(), 'test-results', 'visual', 'panel-tibo-details.png')
+    })
+    await page.getByRole('button', { name: '关闭高级详情' }).click()
     await page.evaluate(() => window.codexMonitor.updateSettings({ tiboFeedEnabled: false }))
     await expect
       .poll(() => page.evaluate(() => window.innerHeight), { timeout: 5_000 })

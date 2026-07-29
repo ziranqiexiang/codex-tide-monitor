@@ -466,7 +466,7 @@ describe('renderer', () => {
     const { container } = render(<App />)
 
     expect(await screen.findByText('31°')).toBeInTheDocument()
-    expect(screen.getByText('RESET')).toBeInTheDocument()
+    expect(screen.getByText('RESET 中文重点')).toBeInTheDocument()
     expect(screen.getByText(/全部付费计划已重置/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '24h' }))
@@ -474,6 +474,94 @@ describe('renderer', () => {
     expect(screen.getByText('额度剩余')).toBeInTheDocument()
     expect(screen.getByText('节点健康分')).toBeInTheDocument()
     expect(container.querySelectorAll('.history-chart__line').length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('shows the newest Tibo post first instead of pinning an older RESET message', async () => {
+    const snapshot = makeSnapshot('panel')
+    const now = Date.now()
+    snapshot.settings.tiboFeedEnabled = true
+    snapshot.tiboBriefing = {
+      status: 'ready',
+      enabled: true,
+      credentialConfigured: false,
+      unreadCount: 1,
+      lastCheckedAt: now,
+      error: null,
+      posts: [
+        {
+          id: 'latest',
+          createdAt: now - 30_000,
+          priority: 'normal',
+          summary: '新的开源安全工具已经发布，可用于发现、验证和修复代码漏洞。',
+          excerpt: 'A newer ordinary update.',
+          url: 'https://x.com/thsottiaux/status/2082241164850364555'
+        },
+        {
+          id: 'older-reset',
+          createdAt: now - 4 * 60 * 60_000,
+          priority: 'reset',
+          summary: '重置消息：较早的 RESET。',
+          excerpt: 'An older reset.',
+          url: 'https://x.com/thsottiaux/status/2081940052154933696'
+        }
+      ]
+    }
+    const api = installApi(snapshot)
+    render(<App />)
+
+    expect(
+      await screen.findByText('新的开源安全工具已经发布，可用于发现、验证和修复代码漏洞。')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('重置消息：较早的 RESET。')).not.toBeInTheDocument()
+    expect(screen.getByText('Tibo 中文简报')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '刷新 Tibo 动态' }))
+    expect(api.refreshTiboBriefing).toHaveBeenCalledOnce()
+  })
+
+  it('automatically rotates through recent Tibo posts while keeping the newest one first', async () => {
+    vi.useFakeTimers()
+    const snapshot = makeSnapshot('panel')
+    const now = Date.now()
+    snapshot.settings.tiboFeedEnabled = true
+    snapshot.tiboBriefing = {
+      status: 'ready',
+      enabled: true,
+      credentialConfigured: false,
+      unreadCount: 2,
+      lastCheckedAt: now,
+      error: null,
+      posts: [
+        {
+          id: 'first',
+          createdAt: now,
+          priority: 'normal',
+          summary: '第一条最新动态',
+          excerpt: 'first',
+          url: 'https://x.com/thsottiaux/status/2082241164850364555'
+        },
+        {
+          id: 'second',
+          createdAt: now - 60_000,
+          priority: 'reset',
+          summary: '第二条重置动态',
+          excerpt: 'second',
+          url: 'https://x.com/thsottiaux/status/2081940052154933696'
+        }
+      ]
+    }
+    installApi(snapshot)
+    render(<App />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(screen.getByText('第一条最新动态')).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(6_500)
+    })
+    expect(screen.getByText('第二条重置动态')).toBeInTheDocument()
+    expect(screen.getByText('RESET 中文重点')).toBeInTheDocument()
   })
 
   it('keeps clear-day weather in the panel chip without a yellow orbital object', async () => {
